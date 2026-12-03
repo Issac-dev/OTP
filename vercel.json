@@ -12,20 +12,6 @@
   },
   "rewrites": [
     {
-      "source": "/pay/(.*)",
-      "destination": {
-        "service": "client",
-        "path": "/index.html"
-      }
-    },
-    {
-      "source": "/guest/receive/(.*)",
-      "destination": {
-        "service": "client",
-        "path": "/index.html"
-      }
-    },
-    {
       "source": "/api/(.*)",
       "destination": {
         "service": "server"
@@ -33,9 +19,7 @@
     },
     {
       "source": "/(.*)",
-      "destination": {
-        "service": "client"
-      }
+      "destination": "/index.html"
     }
   ]
 }
