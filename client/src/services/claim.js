@@ -1,5 +1,5 @@
 
-const API_URL = import.meta.env.VITE_API_URL;
+const API_URL = import.meta.env.VITE_API_URL || '/api';
 
 export async function getClaimWallet(accessToken) {
   const response = await fetch(`${API_URL}/wallet`, {

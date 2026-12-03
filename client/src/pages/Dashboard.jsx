@@ -9,6 +9,7 @@ import {
 } from '../services/api';
 import { logoutUser } from '../services/auth';
 import Transfers from './Transfers';
+import DeviceRegistration from '../components/common/DeviceRegistration';
 
 const NAV_ITEMS = [
   { id: 'wallet', label: 'Wallet' },
@@ -221,6 +222,8 @@ export default function Dashboard({ user, accessToken }) {
                 </button>
               </div>
             </section>
+
+            <DeviceRegistration accessToken={accessToken} />
 
             {!isOnline && (
               <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">

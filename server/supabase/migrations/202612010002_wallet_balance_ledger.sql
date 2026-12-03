@@ -46,6 +46,10 @@ BEGIN
     RAISE EXCEPTION 'Wallet not found.';
   END IF;
 
+  IF p_direction = 'debit' AND v_balance < p_amount_kobo THEN
+    RAISE EXCEPTION 'Insufficient wallet balance.';
+  END IF;
+
   SELECT *
   INTO v_existing
   FROM public.wallet_balance_events

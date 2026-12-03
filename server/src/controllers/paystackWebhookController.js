@@ -34,6 +34,7 @@ export async function handlePaystackWebhook(req, res) {
       event?.event === 'charge.success' &&
       typeof payment?.reference === 'string' &&
       payment.reference.startsWith('offlinepay_test_') &&
+      payment.currency === 'NGN' &&
       payment.metadata?.environment === 'offlinepay_test' &&
       typeof payment.metadata?.user_id === 'string' &&
       Number.isSafeInteger(payment.amount) &&

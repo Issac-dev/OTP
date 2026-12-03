@@ -1,5 +1,5 @@
 
-const API_URL = import.meta.env.VITE_API_URL;
+const API_URL = import.meta.env.VITE_API_URL || '/api';
 
 async function apiRequest(path, accessToken, options = {}) {
   const response = await fetch(`${API_URL}${path}`, {
