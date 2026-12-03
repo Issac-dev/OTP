@@ -14,13 +14,15 @@
     {
       "source": "/pay/(.*)",
       "destination": {
-        "service": "client"
+        "service": "client",
+        "path": "/index.html"
       }
     },
     {
       "source": "/guest/receive/(.*)",
       "destination": {
-        "service": "client"
+        "service": "client",
+        "path": "/index.html"
       }
     },
     {
