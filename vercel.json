@@ -13,9 +13,7 @@
   "rewrites": [
     {
       "source": "/pay/(.*)",
-      "destination": {
-        "service": "client"
-      }
+      "destination": "/"
     },
     {
       "source": "/guest/receive/(.*)",
