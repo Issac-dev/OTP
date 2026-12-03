@@ -19,10 +19,34 @@ const PORT = process.env.PORT || 5000;
 // Middleware
 app.use(helmet());
 
-app.use(cors({
-  origin: process.env.CLIENT_URL || 'http://localhost:5173',
-  credentials: true
-}));
+app.use((req, res, next) => {
+  const configuredOrigins = [
+    process.env.CLIENT_URL,
+    process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL.replace(/^https?:\/\//i, '')}` : null,
+    process.env.NODE_ENV === 'production' ? null : 'http://localhost:5173'
+  ].filter(Boolean).map((value) => {
+    try {
+      const url = new URL(value);
+      const local = /^(localhost|127\.0\.0\.1|0\.0\.0\.0)$/i.test(url.hostname);
+      if (process.env.NODE_ENV === 'production' && (local || url.protocol !== 'https:')) return null;
+      return url.origin;
+    } catch { return null; }
+  }).filter(Boolean);
+
+  const protocol = req.get('x-forwarded-proto')?.split(',')[0] || req.protocol;
+  const requestOrigin = `${protocol}://${req.get('host')}`;
+  const corsMiddleware = cors({
+    origin: (origin, callback) => {
+      if (!origin || configuredOrigins.includes(origin) || origin === requestOrigin) {
+        return callback(null, true);
+      }
+      return callback(new Error('Origin is not allowed by CORS.'));
+    },
+    credentials: true
+  });
+
+  corsMiddleware(req, res, next);
+});
 
 app.use(express.json({
   verify: (req, res, buffer) => {
