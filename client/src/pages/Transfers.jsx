@@ -13,7 +13,7 @@ import {
 import { nigerianBanks } from '../data/nigerianBanks';
 
 const API_URL =
-  import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+  import.meta.env.VITE_API_URL || '';
 
 export default function Transfers({ user, accessToken }) {
   const banks = nigerianBanks;
