@@ -1,5 +1,6 @@
 
 import { z } from 'zod';
+import { getAppUrl } from '../config/appUrl.js';
 
 import {
   issueGuestClaimToken,
@@ -62,7 +63,8 @@ export async function startGuestTestCheckout(req, res) {
     const result = await initializeGuestTestCheckout(
       params.data.transactionId,
       body.data.token,
-      body.data.email
+      body.data.email,
+      getAppUrl(req.get('origin'))
     );
 
     return res.status(200).json({

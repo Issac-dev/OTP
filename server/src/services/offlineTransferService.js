@@ -68,12 +68,9 @@ export async function getOfflineTransferStatus(transactionId) {
 
 function getPaystackHeaders() {
   const secretKey = process.env.PAYSTACK_SECRET_KEY?.trim();
-
-  // if (!secretKey || !secretKey.startsWith('sk_test_')) {
-  //   throw new Error(
-  //     'Paystack test mode is not configured. An sk_test_ secret key is required.'
-  //   );
-  // }
+  if (!secretKey?.startsWith('sk_live_')) {
+    throw new Error('Live Paystack requires an sk_live_ PAYSTACK_SECRET_KEY.');
+  }
 
   return {
     Authorization: `Bearer ${secretKey}`,
@@ -85,6 +82,7 @@ async function paystackGet(path) {
   const response = await fetch(`${PAYSTACK_BASE_URL}${path}`, {
     method: 'GET',
     headers: getPaystackHeaders(),
+    signal: AbortSignal.timeout(20000),
   });
 
   const result = await response.json().catch(() => null);

@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 
 import { supabase } from '../config/supabase.js';
 import { getUserWallet } from '../services/walletService.js';
+import { getAppUrl } from '../config/appUrl.js';
 
 import {
   initializeTestPayment,
@@ -69,18 +70,13 @@ export async function initializeWalletFunding(req, res) {
 
     const reference = `offlinepay_test_${randomUUID()}`;
 
-    const appUrl = (process.env.CLIENT_URL || (process.env.VERCEL_URL && `https://${process.env.VERCEL_URL}`) || '').replace(/\/$/, '');
-    if (!appUrl || (process.env.NODE_ENV === 'production' && /^https?:\/\/localhost(?::\d+)?$/i.test(appUrl))) {
-      throw new Error('CLIENT_URL must be set to the deployed app URL.');
-    }
-
     const payment = await initializeTestPayment({
-  email,
-  userId: req.user.id,
-  amountKobo: validation.data.amountKobo,
-  reference,
-  callbackUrl: `${appUrl}/wallet/funding/callback`
-});
+      email,
+      userId: req.user.id,
+      amountKobo: validation.data.amountKobo,
+      reference,
+      callbackUrl: `${getAppUrl(req.get('origin'))}/wallet/funding/callback`
+    });
 
     return res.status(200).json({
       success: true,

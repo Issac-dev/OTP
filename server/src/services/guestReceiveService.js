@@ -5,12 +5,10 @@ import { supabase } from '../config/supabase.js';
 const PAYSTACK_URL = 'https://api.paystack.co';
 
 function getTestKey() {
-  const key = process.env.PAYSTACK_SECRET_KEY;
-
-  // if (!key || !key.startsWith('sk_test_')) {
-  //   throw new Error('Paystack test-mode key is required.');
-  // }
-
+  const key = process.env.PAYSTACK_SECRET_KEY?.trim();
+  if (!key?.startsWith('sk_live_')) {
+    throw new Error('Live Paystack requires an sk_live_ PAYSTACK_SECRET_KEY.');
+  }
   return key;
 }
 
@@ -21,13 +19,14 @@ async function paystackRequest(endpoint, body) {
       Authorization: `Bearer ${getTestKey()}`,
       'Content-Type': 'application/json'
     },
-    ...(body ? { body: JSON.stringify(body) } : {})
+    ...(body ? { body: JSON.stringify(body) } : {}),
+    signal: AbortSignal.timeout(20000)
   });
 
-  const result = await response.json();
+  const result = await response.json().catch(() => null);
 
-  if (!response.ok || !result.status) {
-    throw new Error(result.message || 'Paystack request failed.');
+  if (!response.ok || !result?.status) {
+    throw new Error(result?.message || `Paystack request failed (${response.status}).`);
   }
 
   return result.data;
@@ -61,7 +60,7 @@ export async function createGuestPaymentRequest(
   return data;
 }
 
-export async function initializeGuestCheckout(requestId, guestEmail) {
+export async function initializeGuestCheckout(requestId, guestEmail, appUrl) {
   const { data: request, error } = await supabase
     .from('test_guest_payment_requests')
     .select('*')
@@ -81,7 +80,7 @@ export async function initializeGuestCheckout(requestId, guestEmail) {
     amount: request.amount_kobo,
     currency: 'NGN',
     reference,
-    callback_url: `${process.env.CLIENT_URL}/guest/receive/${request.id}`,
+    callback_url: `${appUrl}/guest/receive/${request.id}`,
     metadata: {
       environment: 'offlinepay_test',
       payment_type: 'guest_receive',

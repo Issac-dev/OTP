@@ -1,12 +1,10 @@
 const PAYSTACK_BASE_URL = 'https://api.paystack.co';
 
 function getTestSecretKey() {
-  const key = process.env.PAYSTACK_SECRET_KEY;
-
-  // if (!key || !key.startsWith('sk_test_')) {
-  //   throw new Error('Paystack test-mode secret key is required');
-  // }
-
+  const key = process.env.PAYSTACK_SECRET_KEY?.trim();
+  if (!key?.startsWith('sk_live_')) {
+    throw new Error('Live Paystack requires an sk_live_ PAYSTACK_SECRET_KEY.');
+  }
   return key;
 }
 
@@ -17,13 +15,14 @@ async function paystackRequest(endpoint, body = null) {
       Authorization: `Bearer ${getTestSecretKey()}`,
       'Content-Type': 'application/json'
     },
-    ...(body ? { body: JSON.stringify(body) } : {})
+    ...(body ? { body: JSON.stringify(body) } : {}),
+    signal: AbortSignal.timeout(20000)
   });
 
-  const result = await response.json();
+  const result = await response.json().catch(() => null);
 
-  if (!response.ok || !result.status) {
-    throw new Error(result.message || 'Paystack request failed');
+  if (!response.ok || !result?.status) {
+    throw new Error(result?.message || `Paystack request failed (${response.status}).`);
   }
 
   return result.data;

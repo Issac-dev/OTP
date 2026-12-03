@@ -112,7 +112,8 @@ async function validateGuestTransfer(transactionId, token) {
 export async function initializeGuestTestCheckout(
   transactionId,
   token,
-  email
+  email,
+  appUrl
 ) {
   const { transaction, userId } = await validateGuestTransfer(
     transactionId,
@@ -126,8 +127,7 @@ export async function initializeGuestTestCheckout(
   const reference =
     `offlinepay_test_${randomBytes(16).toString('hex')}`;
 
-  const callbackUrl =
-    `${process.env.CLIENT_URL}/pay/${transactionId}`;
+  const callbackUrl = `${appUrl}/pay/${transactionId}`;
 
   const checkout = await initializeTestPayment({
     email,

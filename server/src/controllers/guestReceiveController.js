@@ -1,5 +1,6 @@
 
 import { z } from 'zod';
+import { getAppUrl } from '../config/appUrl.js';
 
 import {
   createGuestPaymentRequest,
@@ -87,7 +88,8 @@ export async function startGuestCheckout(req, res) {
   try {
     const result = await initializeGuestCheckout(
       req.params.requestId,
-      parsed.data.email
+      parsed.data.email,
+      getAppUrl(req.get('origin'))
     );
 
     return res.json({
