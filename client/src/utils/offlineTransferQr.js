@@ -4,6 +4,7 @@ import {
   getStoredOfflineKeys,
   updateOfflineKeyStatus,
 } from './offlineKeyStorage.js';
+import { getPublicAppUrl } from './publicAppUrl.js';
 
 function encodeBase64Url(value) {
   const bytes = new TextEncoder().encode(value);
@@ -106,7 +107,7 @@ export async function createOfflineTransferQr({
 
     const qrUrl = new URL(
       `/pay/${transactionId}`,
-      window.location.origin
+      getPublicAppUrl()
     );
 
     qrUrl.searchParams.set('payload', encodedPayload);

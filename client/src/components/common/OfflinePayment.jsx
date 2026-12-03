@@ -4,6 +4,7 @@ import QRCode from 'qrcode';
 import { createOfflinePayment } from '../../services/offlinePayment';
 import { getCurrentSession } from '../../services/auth';
 import { syncPendingTransactions } from '../../services/transactionSync';
+import { getPublicAppUrl } from '../../utils/publicAppUrl';
 
 const API_URL = import.meta.env.VITE_API_URL;
 
@@ -140,7 +141,7 @@ console.log('Transaction ID:', result.transactionId);
 
         // Bank-payment QR uses the same URL format as Transfers.jsx.
         qrData =
-          `${window.location.origin}/pay/${result.transactionId}` +
+          `${getPublicAppUrl()}/pay/${result.transactionId}` +
           `?token=${encodeURIComponent(tokenResult.token)}`;
       }
 
