@@ -7,7 +7,10 @@ import {
   verifyPaystackTransfer,
 } from './paystackTestTransferService.js';
 import { calculateTransferFees } from './transferFees.js';
-import { debitSuccessfulTransfer } from './walletSettlementService.js';
+import {
+  debitSuccessfulTransfer,
+  refundFailedTransfer,
+} from './walletSettlementService.js';
 
 const PAYSTACK_BASE_URL =
   'https://api.paystack.co';
@@ -28,6 +31,13 @@ export async function getOfflineTransferStatus(transactionId) {
   const currentStatus = String(data.paystack_status || 'pending').toLowerCase();
   const fees = calculateTransferFees(Number(data.amount_kobo));
   if (['success', 'failed', 'reversed'].includes(currentStatus)) {
+    if (['failed', 'reversed'].includes(currentStatus)) {
+      await refundFailedTransfer({
+        userId: data.sender_user_id,
+        reference: transactionId,
+        amountKobo: Number(data.amount_kobo),
+      });
+    }
     return { status: currentStatus, ...fees };
   }
 
@@ -46,7 +56,13 @@ export async function getOfflineTransferStatus(transactionId) {
 
   const verifiedStatus = String(verified.status || 'pending').toLowerCase();
 
-  if (verifiedStatus === 'success') {
+  if (['failed', 'reversed'].includes(verifiedStatus)) {
+    await refundFailedTransfer({
+      userId: data.sender_user_id,
+      reference: transactionId,
+      amountKobo: expectedAmount,
+    });
+  } else if (verifiedStatus === 'success') {
     await debitSuccessfulTransfer({
       userId: data.sender_user_id,
       reference: transactionId,
@@ -298,7 +314,24 @@ export async function processOfflineTransfer({
     throw new Error('Sandbox verification was not completed.');
   }
 
-  // Initiate the Paystack transfer to the recipient selected in the signed QR.
+  // Lock the principal and fee against the wallet before Paystack can send money.
+  // An insufficient balance stops processing before any external payout occurs.
+  const transferFees = calculateTransferFees(payload.amountKobo);
+  try {
+    await debitSuccessfulTransfer({
+      userId: verification.senderUserId,
+      reference: payload.transactionId,
+      amountKobo: payload.amountKobo,
+    });
+  } catch (error) {
+    await supabase
+      .from('test_offline_transfers')
+      .update({ paystack_status: 'insufficient_funds' })
+      .eq('transaction_id', payload.transactionId);
+    throw new Error(`Transfer stopped before payout: ${error.message}`);
+  }
+
+  // Initiate the Paystack transfer only after the full wallet debit is secured.
   let paystackTest;
 
   try {
@@ -310,34 +343,39 @@ export async function processOfflineTransfer({
       reason: `OfflinePay transfer ${payload.transactionId}`,
     });
   } catch (error) {
-    await supabase
-      .from('test_offline_transfers')
-      .update({
-        paystack_status: 'api_error',
-        paystack_test_mode: false,
-      })
-      .eq('transaction_id', payload.transactionId);
+    const definitivelyRejected =
+      Number.isInteger(error.paystackStatusCode) &&
+      error.paystackStatusCode >= 400 &&
+      error.paystackStatusCode < 500;
 
-    throw new Error(
-      `Transfer authorization was recorded, but Paystack could not start the transfer: ${error.message}`
-    );
-  }
-
-  // Only debit the sender's wallet after Paystack reports final success.
-  // The database function is idempotent for this transaction reference.
-  const transferFees = calculateTransferFees(payload.amountKobo);
-  if (paystackTest.status === 'success') {
-    try {
-      await debitSuccessfulTransfer({
+    if (definitivelyRejected) {
+      await refundFailedTransfer({
         userId: verification.senderUserId,
         reference: payload.transactionId,
         amountKobo: payload.amountKobo,
       });
-    } catch (error) {
-      throw new Error(
-        `Paystack transfer succeeded, but wallet debit failed: ${error.message}`
-      );
     }
+
+    await supabase
+      .from('test_offline_transfers')
+      .update({
+        paystack_status: definitivelyRejected ? 'failed' : 'api_error',
+        paystack_test_mode: false,
+      })
+      .eq('transaction_id', payload.transactionId);
+
+    const resultMessage = definitivelyRejected
+      ? 'Paystack rejected the transfer and the reserved wallet amount was refunded.'
+      : 'Paystack status is uncertain. The wallet amount remains reserved; check transfer status before retrying.';
+    throw new Error(`${resultMessage} ${error.message}`);
+  }
+
+  if (['failed', 'reversed'].includes(String(paystackTest.status).toLowerCase())) {
+    await refundFailedTransfer({
+      userId: verification.senderUserId,
+      reference: payload.transactionId,
+      amountKobo: payload.amountKobo,
+    });
   }
 
   // Store the Paystack test response separately from the main wallet.
@@ -380,7 +418,7 @@ export async function processOfflineTransfer({
     },
 
     message: paystackTest.status === 'success'
-      ? 'Paystack confirmed the transfer. The wallet was debited.'
-      : `Paystack transfer status: ${paystackTest.status}. The wallet will be debited when Paystack confirms success.`,
+      ? 'Paystack confirmed the transfer. The wallet debit was secured before payout.'
+      : `Paystack transfer status: ${paystackTest.status}. The wallet amount remains reserved while Paystack confirms the outcome.`,
   };
 }

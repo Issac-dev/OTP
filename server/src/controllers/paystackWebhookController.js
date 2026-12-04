@@ -1,6 +1,9 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { supabase } from '../config/supabase.js';
-import { debitSuccessfulTransfer } from '../services/walletSettlementService.js';
+import {
+  debitSuccessfulTransfer,
+  refundFailedTransfer,
+} from '../services/walletSettlementService.js';
 
 function hasValidSignature(req) {
   const secret = process.env.PAYSTACK_SECRET_KEY?.trim();
@@ -88,12 +91,27 @@ export async function handlePaystackWebhook(req, res) {
     }
 
     if (
-      event?.event === 'transfer.failed' &&
+      ['transfer.failed', 'transfer.reversed'].includes(event?.event) &&
       typeof payment?.reference === 'string'
     ) {
+      const { data: transfer, error: lookupError } = await supabase
+        .from('test_offline_transfers')
+        .select('sender_user_id, amount_kobo')
+        .eq('transaction_id', payment.reference)
+        .maybeSingle();
+
+      if (lookupError) throw lookupError;
+      if (!transfer) return res.status(404).json({ success: false });
+
+      await refundFailedTransfer({
+        userId: transfer.sender_user_id,
+        reference: payment.reference,
+        amountKobo: Number(transfer.amount_kobo),
+      });
+
       const { error } = await supabase
         .from('test_offline_transfers')
-        .update({ paystack_status: 'failed' })
+        .update({ paystack_status: event.event === 'transfer.reversed' ? 'reversed' : 'failed' })
         .eq('transaction_id', payment.reference);
 
       if (error) throw error;

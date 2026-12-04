@@ -77,13 +77,13 @@ export default function GuestPayment({ transactionId }) {
 
         if (['failed', 'reversed'].includes(result.status)) {
           setStatus('error');
-          setMessage(`Paystack transfer status: ${result.status}. No wallet debit was applied.`);
+          setMessage(`Paystack transfer ${result.status}. Any wallet amount reserved for this payout has been released.`);
           return;
         }
       }
 
       if (mountedRef.current) {
-        setMessage('Paystack is still processing this transfer. Keep this page open or return later; the wallet updates when Paystack confirms success.');
+        setMessage('Paystack is still processing this transfer. The wallet amount is reserved while its status is checked.');
       }
     } finally {
       pollingRef.current = false;
@@ -226,14 +226,14 @@ export default function GuestPayment({ transactionId }) {
             setMessage('Paystack confirmed the transfer and the wallet debit is complete.');
           } else if (['failed', 'reversed'].includes(completedTransaction.status)) {
             setStatus('error');
-            setMessage(`Paystack transfer status: ${completedTransaction.status}. No wallet debit was applied.`);
+            setMessage(`Paystack transfer ${completedTransaction.status}. Any wallet amount reserved for this payout has been released.`);
           } else {
             setStatus('processing');
             setMessage(result.message || 'Transfer submitted. Waiting for Paystack to confirm success...');
             waitForPaystackSettlement().catch(() => {
               if (mountedRef.current) {
                 setStatus('error');
-                setMessage('Could not confirm the Paystack status or complete the wallet debit. Check status again shortly.');
+                setMessage('Could not confirm Paystack status. The wallet amount remains reserved; check status again before retrying.');
               }
             });
           }

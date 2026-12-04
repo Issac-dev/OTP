@@ -141,9 +141,11 @@ async function paystackRequest(path, options = {}) {
   const result = await response.json().catch(() => null);
 
   if (!response.ok || !result?.status) {
-    throw new Error(
+    const error = new Error(
       result?.message || `Paystack request failed (${response.status}).`
     );
+    error.paystackStatusCode = response.status;
+    throw error;
   }
 
   return result.data;

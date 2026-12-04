@@ -7,25 +7,27 @@ export async function debitSuccessfulTransfer({
   amountKobo,
 }) {
   const fees = calculateTransferFees(amountKobo);
-  const { error: principalError } = await supabase.rpc('apply_wallet_balance_change', {
+  const { error } = await supabase.rpc('reserve_wallet_transfer_debit', {
     p_user_id: userId,
     p_reference: reference,
     p_amount_kobo: amountKobo,
-    p_direction: 'debit',
+    p_fee_kobo: fees.totalFeeKobo,
   });
 
-  if (principalError) throw principalError;
-
-  if (fees.totalFeeKobo > 0) {
-    const { error: feeError } = await supabase.rpc('apply_wallet_balance_change', {
-      p_user_id: userId,
-      p_reference: `${reference}:fees`,
-      p_amount_kobo: fees.totalFeeKobo,
-      p_direction: 'debit',
-    });
-
-    if (feeError) throw feeError;
-  }
+  if (error) throw error;
 
   return fees;
+}
+
+export async function refundFailedTransfer({ userId, reference, amountKobo }) {
+  const fees = calculateTransferFees(amountKobo);
+  const { error } = await supabase.rpc('refund_wallet_transfer_debit', {
+    p_user_id: userId,
+    p_reference: reference,
+    p_amount_kobo: amountKobo,
+    p_fee_kobo: fees.totalFeeKobo,
+  });
+
+  if (error) throw error;
+  return { ...fees, totalDebitKobo: amountKobo + fees.totalFeeKobo };
 }
